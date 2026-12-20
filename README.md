@@ -6,7 +6,7 @@ Exercises and practice projects from Object-Oriented Programming (POO) in Java: 
 
 | Folder | Description |
 |---|---|
-| `swing-event-handling` | Swing window with two buttons that update their labels on click (j42) |
+| `swing-event-handling` | Swing window with two buttons that update their labels on click |
 
 ## Requirements
 
