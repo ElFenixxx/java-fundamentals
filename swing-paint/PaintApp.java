@@ -568,21 +568,23 @@ class CanvasView extends JPanel {
     }
 }
 
-/** Panel izquierdo: herramientas, grosor, relleno y paleta. Sincronizado con AppState. */
+/** Panel izquierdo: herramientas, grosor, relleno, colores, guardado y créditos. */
 class Sidebar extends JPanel {
     private static final Color[] PALETTE = {
             Color.BLACK, Color.WHITE, Color.RED, new Color(255, 140, 0),
             Color.YELLOW, new Color(46, 125, 50), Color.CYAN, Color.BLUE,
             new Color(123, 31, 162), Color.PINK, new Color(121, 85, 72), Color.GRAY
     };
+    private static final String[] SIZE_LABELS = {"Fina (2)", "Media (6)", "Gruesa (12)", "Extra (22)"};
+    private static final int[] SIZES = {2, 6, 12, 22};
 
     private final Map<Tool, JToggleButton> toolButtons = new HashMap<>();
     private final ColorBox current;
 
-    Sidebar(AppState state, List<Tool> tools) {
+    Sidebar(AppState state, List<Tool> tools, Runnable onSave) {
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        setPreferredSize(new Dimension(170, 0));
+        setPreferredSize(new Dimension(190, 0));
 
         // Herramientas
         JPanel toolGrid = titled("Herramientas", new GridLayout(0, 2, 4, 4));
@@ -596,18 +598,24 @@ class Sidebar extends JPanel {
         }
         toolButtons.get(state.getTool()).setSelected(true);
 
-        // Grosor
-        JSlider width = new JSlider(1, 40, state.getWidth());
-        width.addChangeListener(e -> state.setWidth(width.getValue()));
-        JPanel grosor = titled("Grosor", new BorderLayout());
-        grosor.add(width, BorderLayout.CENTER);
+        // Grosor: cuatro tamaños de pluma
+        JPanel grosor = titled("Grosor", new GridLayout(0, 2, 4, 4));
+        ButtonGroup sizeGroup = new ButtonGroup();
+        for (int i = 0; i < SIZES.length; i++) {
+            int width = SIZES[i];
+            JToggleButton b = new JToggleButton(SIZE_LABELS[i]);
+            b.addActionListener(e -> state.setWidth(width));
+            b.setSelected(width == state.getWidth());
+            sizeGroup.add(b);
+            grosor.add(b);
+        }
 
         // Relleno
         JCheckBox fill = new JCheckBox("Rellenar figuras");
         fill.addActionListener(e -> state.setFill(fill.isSelected()));
 
         // Colores
-        current = new ColorBox(state.getColor(), 150, 30);
+        current = new ColorBox(state.getColor(), 170, 30);
         JPanel palette = titled("Colores", new GridLayout(0, 3, 6, 6));
         for (Color c : PALETTE) {
             ColorBox box = new ColorBox(c, 30, 30);
@@ -626,6 +634,15 @@ class Sidebar extends JPanel {
             }
         });
 
+        // Guardar
+        JButton save = new JButton("Guardar PNG");
+        save.addActionListener(e -> onSave.run());
+
+        // Créditos del desarrollo (visibles dentro de la ventana)
+        JPanel credits = titled("Créditos", new BorderLayout());
+        credits.add(new JLabel("<html><center>Adriano Fabio Rosales Lopez</center></html>"),
+                BorderLayout.CENTER);
+
         state.addListener(e -> {
             switch (e.getPropertyName()) {
                 case AppState.TOOL -> toolButtons.get((Tool) e.getNewValue()).setSelected(true);
@@ -634,13 +651,16 @@ class Sidebar extends JPanel {
             }
         });
 
-        for (JComponent part : List.of(toolGrid, grosor, fill, palette, current, more)) {
+        for (JComponent part : List.of(toolGrid, grosor, fill, palette, current, more, save)) {
             part.setAlignmentX(LEFT_ALIGNMENT);
             part.setMaximumSize(new Dimension(Integer.MAX_VALUE, part.getPreferredSize().height));
             add(part);
             add(Box.createVerticalStrut(8));
         }
         add(Box.createVerticalGlue());
+        credits.setAlignmentX(LEFT_ALIGNMENT);
+        credits.setMaximumSize(new Dimension(Integer.MAX_VALUE, credits.getPreferredSize().height));
+        add(credits);
     }
 
     private static JPanel titled(String title, LayoutManager layout) {
@@ -651,7 +671,7 @@ class Sidebar extends JPanel {
         return p;
     }
 
-    /** Cuadro de color redondeado: sirve para la paleta y para mostrar el color actual. */
+    /** Cuadro de color cuadrado: sirve para la paleta y para mostrar el color actual. */
     private static final class ColorBox extends JComponent {
         private Color color;
 
@@ -669,13 +689,10 @@ class Sidebar extends JPanel {
         }
 
         @Override protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(color);
-            g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
-            g2.setColor(Color.GRAY);
-            g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
-            g2.dispose();
+            g.setColor(color);
+            g.fillRect(0, 0, getWidth(), getHeight());
+            g.setColor(Color.GRAY);
+            g.drawRect(0, 0, getWidth() - 1, getHeight() - 1);
         }
     }
 }
@@ -731,7 +748,7 @@ public class PaintApp extends JFrame {
         });
 
         setLayout(new BorderLayout());
-        add(new Sidebar(state, tools), BorderLayout.WEST);
+        add(new Sidebar(state, tools, this::saveImage), BorderLayout.WEST);
 
         JScrollPane scroll = new JScrollPane(canvas);
         scroll.setBorder(null);
@@ -746,7 +763,7 @@ public class PaintApp extends JFrame {
         undoItem.setEnabled(false);
         redoItem.setEnabled(false);
 
-        setSize(1100, 720);
+        setSize(1100, 780);
         setLocationRelativeTo(null);
     }
 
